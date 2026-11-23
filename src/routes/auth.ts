@@ -18,6 +18,7 @@ import {
 } from '../services/login-guard.js';
 import { env } from '../config/env.js';
 import { BCRYPT_COST, store } from '../services/store.js';
+import type { BusinessProfile } from '../types/domain.js';
 
 export const authRouter = Router();
 
@@ -74,11 +75,14 @@ authRouter.post('/auth/register', authRateLimit, async (req, res, next) => {
       updatedAt: now,
     };
     store.users.set(user.id, user);
-    store.profiles.set(user.id, {
+    const profile: BusinessProfile = {
       userId: user.id,
       receiverName: user.name,
+      setupStatus: 'pending',
+      suggestedCategories: [],
       updatedAt: now,
-    });
+    };
+    store.profiles.set(user.id, profile);
     store.ensureLicense(user.id, { trialDays: env.licenseTrialDays });
     // Empty customers; private product catalog for this account only.
     store.provisionTenant(user.id);

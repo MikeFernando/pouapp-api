@@ -11,6 +11,10 @@ import type {
   RefreshSession,
   User,
 } from '../types/domain.js';
+import {
+  normalizeBusinessProfile,
+  profileNeedsSetupMigration,
+} from './business-profile.js';
 import { readJsonFile, writeJsonAtomic } from './persistence.js';
 
 const now = () => new Date().toISOString();
@@ -131,10 +135,17 @@ class MemoryStore {
       );
     }
 
+    const normalizedProfiles = (snapshot.profiles ?? []).map((profile) =>
+      normalizeBusinessProfile(profile),
+    );
+    const migrateProfiles = normalizedProfiles.some((profile, index) =>
+      profileNeedsSetupMigration(snapshot.profiles?.[index] ?? {}, profile),
+    );
+
     this.hydrating = true;
     try {
       this.replaceMap(this.users, snapshot.users, (item) => item.id);
-      this.replaceMap(this.profiles, snapshot.profiles, (item) => item.userId);
+      this.replaceMap(this.profiles, normalizedProfiles, (item) => item.userId);
       this.replaceMap(this.licenses, snapshot.licenses, (item) => item.userId);
       this.replaceMap(
         this.refreshSessions,
@@ -180,6 +191,8 @@ class MemoryStore {
       this.hydrating = false;
     }
 
+    if (migrateProfiles) this.touch();
+
     if (snapshot.version === 1) {
       for (const user of this.users.values()) {
         this.provisionTenant(user.id);
@@ -205,6 +218,8 @@ class MemoryStore {
     // Ensure every existing account has its own product catalog.
     for (const user of this.users.values()) {
       this.provisionTenant(user.id);
+      // Opens accounts created while payment was required, until the trial ends.
+      this.ensureLicense(user.id, { trialDays: env.licenseTrialDays });
     }
   }
 
@@ -335,10 +350,24 @@ class MemoryStore {
     userId: string,
     options?: { trialDays?: number },
   ): License {
-    const existing = this.licenses.get(userId);
-    if (existing) return existing;
-
     const trialDays = options?.trialDays ?? 0;
+    const existing = this.licenses.get(userId);
+    if (existing) {
+      if (trialDays > 0 && isUnpaidWithoutCheckout(existing)) {
+        const opened: License = {
+          ...existing,
+          status: 'active',
+          paidUntil: new Date(
+            Date.now() + trialDays * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+          updatedAt: now(),
+        };
+        this.licenses.set(userId, opened);
+        return opened;
+      }
+      return existing;
+    }
+
     const timestamp = now();
     let paidUntil: string | null = null;
     let status: License['status'] = 'unpaid';
@@ -465,6 +494,16 @@ class MemoryStore {
       map.set(keyOf(item), item);
     }
   }
+}
+
+/** New account that never checked out. A positive trial can open it. */
+function isUnpaidWithoutCheckout(license: License): boolean {
+  return (
+    license.status === 'unpaid' &&
+    license.paidUntil == null &&
+    !license.stripeCustomerId &&
+    !license.stripeSubscriptionId
+  );
 }
 
 function pruneRefreshSessions(sessions: RefreshSession[]): RefreshSession[] {

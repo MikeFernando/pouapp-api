@@ -37,11 +37,35 @@ export interface Product {
   updatedAt: string;
 }
 
+export type BusinessType =
+  | 'hortifruti'
+  | 'meals'
+  | 'pizzas'
+  | 'snacks'
+  | 'cakes'
+  | 'grocery'
+  | 'cleaning'
+  | 'apparel'
+  | 'mixed'
+  | 'other';
+
+export type BusinessSetupStatus = 'pending' | 'configured';
+
+export interface SuggestedCategory {
+  id: string;
+  label: string;
+}
+
 export interface BusinessProfile {
   userId: string;
   pixKeyType?: PixKeyType;
   pixKey?: string;
   receiverName?: string;
+  /** Absent only in profiles written before business setup existed. */
+  businessType?: BusinessType;
+  /** Absent only in profiles written before business setup existed. */
+  setupStatus?: BusinessSetupStatus;
+  suggestedCategories?: SuggestedCategory[];
   updatedAt: string;
 }
 
