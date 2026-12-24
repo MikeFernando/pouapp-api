@@ -79,6 +79,8 @@ export interface License {
   paidUntil: string | null;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
+  appleOriginalTransactionId?: string;
+  appleProductId?: string;
   updatedAt: string;
 }
 

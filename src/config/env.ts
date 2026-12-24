@@ -32,7 +32,7 @@ export const env = {
   /** Protects PUT /admin/license — set a long random value in production. */
   licenseAdminKey: process.env.LICENSE_ADMIN_KEY ?? 'dev-license-admin-key',
   /** Days of free access after /auth/register. 0 = blocked until you activate. */
-  licenseTrialDays: Number(process.env.LICENSE_TRIAL_DAYS ?? 7),
+  licenseTrialDays: Number(process.env.LICENSE_TRIAL_DAYS ?? 0),
   /** Local JSON persistence (no paid database). */
   dataDir,
   dataFile,
@@ -46,4 +46,21 @@ export const env = {
   stripeFallbackPaidDays: Number(
     process.env.STRIPE_FALLBACK_PAID_DAYS?.trim() || 31,
   ),
+  /** App Store bundle id. Must match the iOS app. */
+  appleBundleId: process.env.APPLE_BUNDLE_ID?.trim() || 'com.pouapp.app',
+  /** Numeric App Store id. Required to accept production Apple receipts. */
+  appleAppId:
+    Number(process.env.APPLE_APP_ID?.trim() || '') || 6833506163,
+  appleSubscriptionProductIds: (
+    process.env.APPLE_SUBSCRIPTION_PRODUCT_IDS?.trim() ||
+    'pouapp.hortifruti.monthly'
+  )
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean),
+  /** Accept StoreKit transactions signed by a local Xcode test. */
+  appleAllowXcodeTransactions:
+    process.env.APPLE_ALLOW_XCODE_TRANSACTIONS != null
+      ? process.env.APPLE_ALLOW_XCODE_TRANSACTIONS === 'true'
+      : nodeEnv !== 'production',
 };

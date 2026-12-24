@@ -310,6 +310,15 @@ class MemoryStore {
     );
   }
 
+  findLicenseByAppleOriginalTransactionId(originalTransactionId: string) {
+    for (const license of this.licenses.values()) {
+      if (license.appleOriginalTransactionId === originalTransactionId) {
+        return license;
+      }
+    }
+    return undefined;
+  }
+
   findLicenseByStripeCustomerId(customerId: string) {
     for (const license of this.licenses.values()) {
       if (license.stripeCustomerId === customerId) return license;
@@ -393,7 +402,12 @@ class MemoryStore {
     patch: Partial<
       Pick<
         License,
-        'status' | 'paidUntil' | 'stripeCustomerId' | 'stripeSubscriptionId'
+        | 'status'
+        | 'paidUntil'
+        | 'stripeCustomerId'
+        | 'stripeSubscriptionId'
+        | 'appleOriginalTransactionId'
+        | 'appleProductId'
       >
     >,
   ): License {
@@ -434,6 +448,32 @@ class MemoryStore {
       this.touch();
     }
     return session;
+  }
+
+  /** Removes the account and every business record owned by it. */
+  deleteAccount(userId: string) {
+    if (!this.users.has(userId)) return false;
+
+    const dropOwned = <T extends { userId: string }>(
+      map: TrackedMap<string, T>,
+    ) => {
+      for (const [id, item] of map) {
+        if (item.userId === userId) map.delete(id);
+      }
+    };
+
+    dropOwned(this.customers);
+    dropOwned(this.products);
+    dropOwned(this.notes);
+    dropOwned(this.sales);
+    dropOwned(this.receipts);
+    this.profiles.delete(userId);
+    this.licenses.delete(userId);
+    for (const [id, session] of this.refreshSessions) {
+      if (session.userId === userId) this.refreshSessions.delete(id);
+    }
+    this.users.delete(userId);
+    return true;
   }
 
   revokeAllRefreshForUser(userId: string) {

@@ -12,6 +12,7 @@ import { notesRouter } from './routes/notes.js';
 import { productsRouter } from './routes/products.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { salesRouter } from './routes/sales.js';
+import { appleWebhookRouter } from './routes/apple-webhook.js';
 import { stripeWebhookRouter } from './routes/stripe-webhook.js';
 import { workspaceRouter } from './routes/workspace.js';
 
@@ -33,7 +34,8 @@ export function createApp() {
     stripeWebhookRouter,
   );
 
-  app.use(express.json({ limit: '32kb' }));
+  app.use(express.json({ limit: '256kb' }));
+  app.use('/webhooks/apple', appleWebhookRouter);
 
   app.use(healthRouter);
   app.use(authRouter);

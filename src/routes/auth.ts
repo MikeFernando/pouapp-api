@@ -173,6 +173,18 @@ const updateMeSchema = z.object({
     .transform((value) => value.trim()),
 });
 
+authRouter.delete('/auth/me', requireAuth, (req: AuthedRequest, res, next) => {
+  try {
+    const userId = req.user!.sub;
+    if (!store.deleteAccount(userId)) {
+      throw new HttpError(404, 'Usuário não encontrado.');
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 authRouter.patch('/auth/me', requireAuth, (req: AuthedRequest, res, next) => {
   try {
     const body = updateMeSchema.parse(req.body);

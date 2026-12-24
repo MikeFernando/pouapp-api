@@ -4,6 +4,10 @@ import { env } from '../config/env.js';
 import { requireLicenseAdmin } from '../middleware/admin.js';
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
 import { HttpError } from '../middleware/error.js';
+import {
+  applyAppleTransactionToUser,
+  verifyAppleTransaction,
+} from '../services/apple-iap.js';
 import { toLicenseView } from '../services/license.js';
 import { store } from '../services/store.js';
 
@@ -28,6 +32,10 @@ const adminSetSchema = z.object({
   stripeSubscriptionId: z.string().min(1).optional(),
 });
 
+const applePurchaseSchema = z.object({
+  signedTransaction: z.string().min(20),
+});
+
 /** Current account license — used by the app kill switch. */
 licenseRouter.get('/license', requireAuth, (req: AuthedRequest, res, next) => {
   try {
@@ -39,6 +47,34 @@ licenseRouter.get('/license', requireAuth, (req: AuthedRequest, res, next) => {
     next(error);
   }
 });
+
+/** Confirms an App Store subscription and unlocks this account. */
+licenseRouter.post(
+  '/license/apple',
+  requireAuth,
+  async (req: AuthedRequest, res, next) => {
+    try {
+      const body = applePurchaseSchema.parse(req.body);
+      const transaction = await verifyAppleTransaction(body.signedTransaction);
+      if (
+        transaction.appAccountToken &&
+        transaction.appAccountToken !== req.user!.sub
+      ) {
+        throw new HttpError(
+          409,
+          'Esta compra da Apple pertence a outra conta.',
+        );
+      }
+      const license = await applyAppleTransactionToUser(
+        req.user!.sub,
+        transaction,
+      );
+      res.json({ license: toLicenseView(license) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 /**
  * Manual activation after Stripe Payment Link / invoice payment.
