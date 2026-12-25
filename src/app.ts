@@ -6,6 +6,7 @@ import { errorHandler, notFound } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
 import { businessRouter } from './routes/business.js';
 import { customersRouter } from './routes/customers.js';
+import { freightRouter } from './routes/freight.js';
 import { healthRouter } from './routes/health.js';
 import { licenseRouter } from './routes/license.js';
 import { notesRouter } from './routes/notes.js';
@@ -47,6 +48,7 @@ export function createApp() {
   app.use(salesRouter);
   app.use(receiptsRouter);
   app.use(workspaceRouter);
+  app.use(freightRouter);
 
   app.use(notFound);
   app.use(errorHandler);
